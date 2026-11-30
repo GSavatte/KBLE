@@ -56,7 +56,7 @@ class CourseViewModel : ViewModel() {
     val isOnline: Boolean get() = KbleSupabase.isConfigured
 
     private val historiqueLissage = mutableMapOf<String, Double>()
-    private val alphaEma = 0.2
+    private val alphaEma = 0.6
     private var dernierPassageMs = 0L
     private val cooldownPassageMs = 3000L
 
@@ -509,7 +509,7 @@ class CourseViewModel : ViewModel() {
             if (rssiFinal >= baliseAttendue.seuilRssiCalibration) {
                 lecturesConsecutivesValides++
                 val maintenant = System.currentTimeMillis()
-                if (lecturesConsecutivesValides >= 3 && (maintenant - dernierPassageMs) > cooldownPassageMs) {
+                if (lecturesConsecutivesValides >= 2 && (maintenant - dernierPassageMs) > cooldownPassageMs) {
                     dernierPassageMs = maintenant
                     lecturesConsecutivesValides = 0
                     historiqueLissage.remove(nomAppareil)
