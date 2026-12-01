@@ -136,7 +136,7 @@ class CourseViewModel : ViewModel() {
         }
     }
 
-    fun rejoindreCourse(codeCourse: String, nomJoueur: String, onComplete: (Boolean, String?) -> Unit = { _, _ -> }) {
+    fun rejoindreCourse(codeCourse: String, nomJoueur: String, userId: String? = null, onComplete: (Boolean, String?) -> Unit = { _, _ -> }) {
         val code = codeCourse.trim().uppercase()
 
         if (!KbleSupabase.isConfigured) {
@@ -150,7 +150,7 @@ class CourseViewModel : ViewModel() {
                 onComplete(false, "Course complète ou pseudo déjà utilisé")
                 return
             }
-            val joueur = Joueur(nom = nomJoueur, courseId = code)
+            val joueur = Joueur(nom = nomJoueur, courseId = code, userId = userId)
             _uiState.update { it.copy(course = c.copy(joueurs = c.joueurs + joueur), joueurLocal = joueur, ecran = EcranCourse.LOBBY) }
             onComplete(true, null)
             return
@@ -193,7 +193,7 @@ class CourseViewModel : ViewModel() {
                 }
 
                 // 3. Rejoindre
-                val joueur = Joueur(nom = nomJoueur, courseId = code)
+                val joueur = Joueur(nom = nomJoueur, courseId = code, userId = userId)
                 KbleSupabase.client.from("joueurs").insert(joueur)
 
                 val courseAvecJoueurs = course.copy(joueurs = joueurs + joueur)

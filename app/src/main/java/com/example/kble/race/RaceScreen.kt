@@ -15,10 +15,14 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.kble.diagnostic.CircuitDb
 
 @Composable
-fun RaceScreen(viewModel: CourseViewModel = viewModel(), onRetour: () -> Unit) {
+fun RaceScreen(
+    authState: com.example.kble.auth.AuthUiState,
+    viewModel: CourseViewModel = viewModel(),
+    onRetour: () -> Unit
+) {
     val state by viewModel.uiState.collectAsState()
     when (state.ecran) {
-        EcranCourse.ACCUEIL   -> AccueilCourseScreen(viewModel, onRetour)
+        EcranCourse.ACCUEIL   -> AccueilCourseScreen(authState, viewModel, onRetour)
         EcranCourse.LOBBY     -> LobbyScreen(viewModel, onRetour)
         EcranCourse.COURSE    -> CourseEnCoursScreen(viewModel, onRetour)
         EcranCourse.RESULTATS -> ResultatsScreen(viewModel, onRetour)
@@ -28,7 +32,7 @@ fun RaceScreen(viewModel: CourseViewModel = viewModel(), onRetour: () -> Unit) {
 // ═══════════════ Écran 1 : Créer / Rejoindre ═══════════════
 
 @Composable
-private fun AccueilCourseScreen(vm: CourseViewModel, onRetour: () -> Unit) {
+private fun AccueilCourseScreen(authState: com.example.kble.auth.AuthUiState, vm: CourseViewModel, onRetour: () -> Unit) {
     val state by vm.uiState.collectAsState()
     var nom by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
@@ -72,13 +76,21 @@ private fun AccueilCourseScreen(vm: CourseViewModel, onRetour: () -> Unit) {
         }
 
         Spacer(Modifier.height(24.dp))
-        OutlinedTextField(
-            value = nom,
-            onValueChange = { nom = it },
-            label = { Text("Votre pseudo") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
+        if (authState.estConnecte && authState.profil != null) {
+            Text(
+                text = "Pilote : ${authState.profil.pseudo}",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+        } else {
+            OutlinedTextField(
+                value = nom,
+                onValueChange = { nom = it },
+                label = { Text("Votre pseudo (invité)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
         Spacer(Modifier.height(16.dp))
         if (state.circuitsDisponibles.isNotEmpty()) {
             @OptIn(ExperimentalMaterial3Api::class)
@@ -172,10 +184,12 @@ private fun AccueilCourseScreen(vm: CourseViewModel, onRetour: () -> Unit) {
         Spacer(Modifier.height(8.dp))
         Button(
             onClick = {
-                if (nom.isBlank()) { erreurLocale = "Entrez un pseudo"; return@Button }
+                val pseudoFinal = authState.profil?.pseudo ?: nom.trim()
+                val userId = authState.profil?.id
+                if (pseudoFinal.isBlank()) { erreurLocale = "Entrez un pseudo"; return@Button }
                 if (code.isBlank()) { erreurLocale = "Entrez un code"; return@Button }
                 erreurLocale = null
-                vm.rejoindreCourse(code.trim(), nom.trim())
+                vm.rejoindreCourse(code.trim(), pseudoFinal, userId)
             },
             modifier = Modifier.fillMaxWidth(),
             enabled = !state.chargement

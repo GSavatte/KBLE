@@ -17,6 +17,7 @@ data class Joueur(
     @SerialName("a_fini") val aFini: Boolean = false,
     @SerialName("numero_kart") val numeroKart: Int? = null,
     @SerialName("rang_secteur") val rangSecteur: Int = 0,
+    @SerialName("user_id") val userId: String? = null,
 )
 
 /** États possibles d'une course */

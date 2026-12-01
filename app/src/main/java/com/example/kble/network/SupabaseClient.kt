@@ -2,10 +2,12 @@ package com.example.kble.network
 
 import com.example.kble.BuildConfig
 import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.realtime.Realtime
 import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.websocket.WebSocketDeflateExtension.Companion.install
 
 object KbleSupabase {
     var url: String = BuildConfig.SUPABASE_URL
@@ -22,6 +24,7 @@ object KbleSupabase {
             httpEngine = OkHttp.create()
             install(Postgrest)
             install(Realtime)
+            install(Auth)
         }
     }
 }
