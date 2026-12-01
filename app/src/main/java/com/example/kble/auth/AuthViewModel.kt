@@ -13,11 +13,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
+import io.github.jan.supabase.storage.storage
 
 @Serializable
 data class ProfilDb(
     val id: String,
-    val pseudo: String
+    val pseudo: String,
+    @kotlinx.serialization.SerialName("avatar_url") val avatarUrl: String? = null
 )
 
 data class AuthUiState(
@@ -140,6 +142,58 @@ class AuthViewModel : ViewModel() {
                 KbleSupabase.client.auth.signOut()
             }
             _uiState.update { AuthUiState() } // Retourne sur l'écran de connexion (même pour un invité)
+        }
+    }
+
+    fun mettreAJourPseudo(nouveauPseudo: String, onSuccess: () -> Unit = {}) {
+        val profil = _uiState.value.profil ?: return
+        val propre = nouveauPseudo.trim()
+        if (propre.length < 3) {
+            _uiState.update { it.copy(erreur = "3 caractères minimum pour le pseudo.") }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(chargement = true, erreur = null) }
+            try {
+                KbleSupabase.client.from("profiles").update({
+                    set("pseudo", propre)
+                }) {
+                    filter { eq("id", profil.id) }
+                }
+                _uiState.update {
+                    it.copy(profil = profil.copy(pseudo = propre), chargement = false)
+                }
+                onSuccess()
+            } catch (e: Exception) {
+                _uiState.update { it.copy(chargement = false, erreur = "Ce pseudo est peut-être déjà pris.") }
+            }
+        }
+    }
+
+    fun uploaderAvatar(bytes: ByteArray) {
+        val profil = _uiState.value.profil ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(chargement = true, erreur = null) }
+            try {
+                val chemin = "${profil.id}.jpg"
+                val bucket = KbleSupabase.client.storage.from("avatars")
+                bucket.upload(chemin, bytes) { upsert = true }
+
+                // Ajout d'un timestamp pour forcer Coil à recharger l'image si elle est remplacée
+                val urlPublique = "${bucket.publicUrl(chemin)}?t=${System.currentTimeMillis()}"
+
+                KbleSupabase.client.from("profiles").update({
+                    set("avatar_url", urlPublique)
+                }) {
+                    filter { eq("id", profil.id) }
+                }
+
+                _uiState.update {
+                    it.copy(profil = profil.copy(avatarUrl = urlPublique), chargement = false)
+                }
+            } catch (e: Exception) {
+                _uiState.update { it.copy(chargement = false, erreur = "Erreur upload photo : ${e.message}") }
+            }
         }
     }
 }

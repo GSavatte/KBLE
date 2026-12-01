@@ -97,4 +97,7 @@ dependencies {
     implementation("androidx.camera:camera-camera2:$cameraxVersion")
     implementation("androidx.camera:camera-lifecycle:$cameraxVersion")
     implementation("io.github.jan-tennert.supabase:auth-kt")
+
+    implementation("io.github.jan-tennert.supabase:storage-kt")
+    implementation("io.coil-kt:coil-compose:2.7.0")
 }

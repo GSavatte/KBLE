@@ -1,8 +1,7 @@
 package com.example.kble.ui.components
 
-import android.graphics.Paint
-import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,14 +15,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.drawscope.Fill
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -33,10 +29,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.kble.R
 import com.example.kble.ui.theme.*
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 
 /** Fond sombre KBLE avec halos teal (bas-gauche) et violet (droite) fidèle aux maquettes */
 @Composable
@@ -78,94 +72,15 @@ fun KbleBackground(
     }
 }
 
-/** Logo KBLE vectoriel (soleil vert à pointes, drapeaux à damiers, lettrage incliné blanc/contour) */
+/** Logo KBLE (image res/drawable/kble_logo_1024.png) */
 @Composable
 fun KbleLogo(modifier: Modifier = Modifier, height: Dp = 110.dp) {
-    Canvas(modifier = modifier.height(height).aspectRatio(1.9f)) {
-        val w = size.width
-        val h = size.height
-        val cx = w / 2f
-        val cy = h * 0.46f
-
-        // 1. Halo vert hérissé
-        val spikes = 22
-        val outerR = h * 0.44f
-        val innerR = h * 0.34f
-        val burstPath = Path().apply {
-            for (i in 0 until spikes * 2) {
-                val r = if (i % 2 == 0) outerR else innerR
-                val a = (i * PI / spikes).toFloat()
-                val x = cx + cos(a) * r
-                val y = cy + sin(a) * r
-                if (i == 0) moveTo(x, y) else lineTo(x, y)
-            }
-            close()
-        }
-        drawPath(burstPath, color = Color(0xFF6B9324))
-
-        // 2. Deux drapeaux à damiers croisés
-        fun drawFlag(leftSide: Boolean) {
-            val dir = if (leftSide) -1f else 1f
-            val cols = 5
-            val rows = 3
-            val fw = w * 0.18f
-            val fh = h * 0.19f
-            val startX = cx + dir * w * 0.11f - (if (leftSide) fw else 0f)
-            val startY = h * 0.10f
-            drawRect(Color(0xFF10222E), Offset(startX - 3f, startY - 3f), Size(fw + 6f, fh + 6f))
-            for (r in 0 until rows) {
-                for (c in 0 until cols) {
-                    val col = if ((r + c) % 2 == 0) Color.White else Color(0xFF151924)
-                    val wave = sin((c + 0.5) * 0.9).toFloat() * 4f * dir
-                    drawRect(
-                        color = col,
-                        topLeft = Offset(startX + c * (fw / cols), startY + r * (fh / rows) + wave),
-                        size = Size(fw / cols + 1f, fh / rows + 1f)
-                    )
-                }
-            }
-        }
-        drawFlag(leftSide = true)
-        drawFlag(leftSide = false)
-
-        // 3. Bannière sombre derrière KBLE
-        val bannerPath = Path().apply {
-            moveTo(w * 0.08f, h * 0.40f)
-            lineTo(w * 0.94f, h * 0.36f)
-            lineTo(w * 0.89f, h * 0.82f)
-            lineTo(w * 0.04f, h * 0.85f)
-            close()
-        }
-        drawPath(bannerPath, Color(0xFF0E2233), style = Fill)
-        drawPath(bannerPath, Color(0xFF70A228), style = Stroke(width = 5f))
-
-        // 4. Texte KBLE incliné blanc avec contour sombre
-        drawContext.canvas.nativeCanvas.apply {
-            save()
-            skew(-0.18f, 0f)
-            val textSizePx = h * 0.44f
-            val tx = cx + h * 0.11f
-            val ty = h * 0.75f
-            val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                textSize = textSizePx
-                typeface = Typeface.create(Typeface.DEFAULT_BOLD, Typeface.BOLD)
-                textAlign = Paint.Align.CENTER
-                style = Paint.Style.STROKE
-                strokeWidth = h * 0.08f
-                color = android.graphics.Color.parseColor("#0D1B2A")
-            }
-            val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                textSize = textSizePx
-                typeface = Typeface.create(Typeface.DEFAULT_BOLD, Typeface.BOLD)
-                textAlign = Paint.Align.CENTER
-                style = Paint.Style.FILL
-                color = android.graphics.Color.WHITE
-            }
-            drawText("KBLE", tx, ty, strokePaint)
-            drawText("KBLE", tx, ty, fillPaint)
-            restore()
-        }
-    }
+    Image(
+        painter = painterResource(id = R.drawable.kble_logo_1024),
+        contentDescription = "KBLE Logo",
+        modifier = modifier.height(height),
+        contentScale = ContentScale.Fit
+    )
 }
 
 /** Champ texte sombre arrondi fidèle aux écrans Connexion / Inscription */

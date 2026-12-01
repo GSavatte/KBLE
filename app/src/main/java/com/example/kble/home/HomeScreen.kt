@@ -2,6 +2,7 @@ package com.example.kble.home
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -9,34 +10,31 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import com.example.kble.auth.AuthUiState
 import com.example.kble.ui.components.*
 import com.example.kble.ui.theme.*
 
 @Composable
 fun HomeScreen(
-    authState: com.example.kble.auth.AuthUiState,
+    authState: AuthUiState,
     onDeconnexion: () -> Unit,
-    pilotName: String = "Loulou",
     onDiagnostic: () -> Unit,
     onOrganiserCourse: () -> Unit,
     onRejoindreCourse: () -> Unit,
+    onParametres: () -> Unit
 ) {
     var modalInfo by remember { mutableStateOf<String?>(null) }
 
@@ -51,14 +49,6 @@ fun HomeScreen(
             KbleLogo(height = 76.dp)
             Spacer(Modifier.height(6.dp))
             Text(
-                text = if (authState.estConnecte) "👤 Connecté : ${authState.profil?.pseudo ?: "..."}"
-                else "👤 Mode invité",
-                style = MaterialTheme.typography.labelLarge
-            )
-            TextButton(onClick = onDeconnexion) {
-                Text(if (authState.estConnecte) "Se déconnecter" else "Se connecter / S'inscrire")
-            }
-            Text(
                 text = "ACCUEIL",
                 style = MaterialTheme.typography.headlineMedium.copy(
                     color = Color(0xFFEAE8F6),
@@ -67,8 +57,14 @@ fun HomeScreen(
             )
             Spacer(Modifier.height(14.dp))
 
-            // Carte Pilote fidèle à la maquette
-            PilotCard(pilotName = pilotName)
+            PilotCard(
+                pilotName = authState.profil?.pseudo ?: "Invité",
+                avatarUrl = authState.profil?.avatarUrl,
+                estConnecte = authState.estConnecte,
+                numeroFavori = if (authState.estConnecte) "#67" else "—",
+                victoires = if (authState.estConnecte) "12" else "—",
+                onClick = onParametres
+            )
 
             Spacer(Modifier.height(24.dp))
 
@@ -110,7 +106,7 @@ fun HomeScreen(
             )
             Spacer(Modifier.height(16.dp))
 
-            // 4. Stats & Paramètres (UI factice pour le moment)
+            // 4. Stats & Paramètres
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -131,7 +127,7 @@ fun HomeScreen(
                     mainColor = KblePurple,
                     highlightColor = Color(0xFFC27CFF),
                     shadowColor = Color(0xFF4D118A),
-                    onClick = { modalInfo = "params" },
+                    onClick = onParametres,
                     fontSize = 16.sp,
                     height = 60.dp,
                     topRightBadge = { PixelGearIcon(32.dp) },
@@ -141,36 +137,24 @@ fun HomeScreen(
         }
     }
 
-    modalInfo?.let { type ->
-        val estStats = type == "stats"
+    if (modalInfo == "stats") {
         AlertDialog(
             onDismissRequest = { modalInfo = null },
             containerColor = KbleSurface,
             title = {
                 Text(
-                    text = if (estStats) "Statistiques" else "Paramètres",
+                    text = "Statistiques",
                     color = Color.White,
                     fontWeight = FontWeight.Bold
                 )
             },
             text = {
                 Text(
-                    text = if (estStats)
-                        "Les statistiques détaillées des courses et classements seront bientôt disponibles."
-                    else
-                        "Les paramètres du compte et du karting seront bientôt disponibles.",
+                    text = "Les statistiques détaillées des courses et classements seront bientôt disponibles.",
                     color = KbleTextMuted
                 )
             },
             confirmButton = {
-                if (!estStats) {
-                    TextButton(onClick = {
-                        modalInfo = null
-                        onDeconnexion()
-                    }) {
-                        Text("Se déconnecter", color = KblePink)
-                    }
-                }
                 TextButton(onClick = { modalInfo = null }) {
                     Text("Fermer", color = KbleMint)
                 }
@@ -180,7 +164,14 @@ fun HomeScreen(
 }
 
 @Composable
-private fun PilotCard(pilotName: String) {
+private fun PilotCard(
+    pilotName: String,
+    avatarUrl: String?,
+    estConnecte: Boolean,
+    numeroFavori: String,
+    victoires: String,
+    onClick: () -> Unit
+) {
     val cardShape = RoundedCornerShape(14.dp)
     val borderBrush = Brush.horizontalGradient(listOf(KblePink, Color(0xFF9C8CFF), KbleMintLight))
 
@@ -191,6 +182,7 @@ private fun PilotCard(pilotName: String) {
             .clip(cardShape)
             .background(KbleCardBg)
             .border(2.dp, borderBrush, cardShape)
+            .clickable(onClick = onClick)
     ) {
         Row(modifier = Modifier.fillMaxSize()) {
             // Portrait du pilote
@@ -201,7 +193,27 @@ private fun PilotCard(pilotName: String) {
                     .padding(10.dp)
                     .border(2.dp, Color.White)
             ) {
-                PixelPilotAvatar(Modifier.fillMaxSize())
+                if (avatarUrl != null) {
+                    AsyncImage(
+                        model = avatarUrl,
+                        contentDescription = "Avatar pilote",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    PixelPilotAvatar(Modifier.fillMaxSize())
+                }
+
+                // Petit badge discret indiquant que la carte est modifiable
+                Text(
+                    text = if (estConnecte) "✎" else "🔒",
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .background(Color.Black.copy(alpha = 0.6f))
+                        .padding(horizontal = 5.dp, vertical = 2.dp)
+                )
             }
 
             // Séparateur vertical cuivré
@@ -222,9 +234,7 @@ private fun PilotCard(pilotName: String) {
             ) {
                 PilotInfoRow(label = "Pilote :", value = pilotName)
                 HorizontalDivider(color = Color.White.copy(alpha = 0.7f), thickness = 1.dp)
-                PilotInfoRow(label = "Numéro favori :", value = "#67")
-                HorizontalDivider(color = Color.White.copy(alpha = 0.7f), thickness = 1.dp)
-                PilotInfoRow(label = "Victoires :", value = "12")
+                PilotInfoRow(label = "Victoires :", value = victoires)
             }
         }
     }
@@ -235,14 +245,14 @@ private fun PilotInfoRow(label: String, value: String) {
     Column {
         Text(
             text = label,
-            style = MaterialTheme.typography.bodySmall.copy(
+            style = MaterialTheme.typography.titleMedium.copy(
                 color = KbleMintLight,
                 fontWeight = FontWeight.Bold
             )
         )
         Text(
             text = value,
-            style = MaterialTheme.typography.bodyLarge.copy(
+            style = MaterialTheme.typography.titleLarge.copy(
                 color = Color.White,
                 fontWeight = FontWeight.Bold
             ),

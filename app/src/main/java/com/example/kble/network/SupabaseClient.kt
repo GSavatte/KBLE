@@ -8,6 +8,7 @@ import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.realtime.Realtime
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.websocket.WebSocketDeflateExtension.Companion.install
+import io.github.jan.supabase.storage.Storage
 
 object KbleSupabase {
     var url: String = BuildConfig.SUPABASE_URL
@@ -25,6 +26,7 @@ object KbleSupabase {
             install(Postgrest)
             install(Realtime)
             install(Auth)
+            install(Storage)
         }
     }
 }

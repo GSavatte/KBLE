@@ -43,7 +43,8 @@ fun AppNavigation() {
                 },
                 onDiagnostic = {
                     navController.navigate("diagnostic")
-                }
+                },
+                onParametres = { navController.navigate("settings") }
             )
         }
 
@@ -74,6 +75,13 @@ fun AppNavigation() {
         // Route 3 : Diagnostic / Admin
         composable("diagnostic") {
             DiagnosticScreen(
+                onRetour = { navController.popBackStack() }
+            )
+        }
+
+        composable("settings") {
+            com.example.kble.settings.SettingsScreen(
+                authViewModel = authViewModel,
                 onRetour = { navController.popBackStack() }
             )
         }
