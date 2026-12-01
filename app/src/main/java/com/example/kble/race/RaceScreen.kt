@@ -3,6 +3,8 @@ package com.example.kble.race
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -35,13 +37,25 @@ private fun AccueilCourseScreen(vm: CourseViewModel, onRetour: () -> Unit) {
     var menuOuvert by remember { mutableStateOf(false) }
     var circuitSelectionne by remember { mutableStateOf<CircuitDb?>(null) }
 
+    var tailleArucoTexte by remember { mutableStateOf("15") }
+    val kartsConfigures = remember { mutableStateListOf<Pair<Int, Int>>() }
+    var scanKartEnCours by remember { mutableStateOf(false) }
+    var dernierArucoVu by remember { mutableStateOf<Int?>(null) }
+
+    CameraArucoScanner(actif = scanKartEnCours) { detections ->
+        detections.firstOrNull()?.let { dernierArucoVu = it.arucoId }
+    }
+
     LaunchedEffect(state.circuitsDisponibles) {
         if (circuitSelectionne == null && state.circuitsDisponibles.isNotEmpty()) {
             circuitSelectionne = state.circuitsDisponibles.first()
         }
     }
 
-    Column(Modifier.fillMaxSize().padding(24.dp), Arrangement.Center, Alignment.CenterHorizontally) {
+    Column(modifier = Modifier
+        .fillMaxSize()
+        .verticalScroll(rememberScrollState())
+        .padding(16.dp), Arrangement.Center, Alignment.CenterHorizontally) {
         Text("Gestion de course", style = MaterialTheme.typography.headlineMedium)
         Spacer(Modifier.height(8.dp))
 
@@ -94,12 +108,51 @@ private fun AccueilCourseScreen(vm: CourseViewModel, onRetour: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(12.dp))
+            OutlinedTextField(
+                value = tailleArucoTexte,
+                onValueChange = { tailleArucoTexte = it },
+                label = { Text("Taille des marqueurs ArUco (cm)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Spacer(Modifier.height(8.dp))
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { scanKartEnCours = !scanKartEnCours }) {
+                    Text(if (scanKartEnCours) "Arrêter le scan" else "📷 Scanner un kart")
+                }
+                if (scanKartEnCours && dernierArucoVu != null) {
+                    val idVu = dernierArucoVu!!
+                    val dejaAjoute = kartsConfigures.any { it.second == idVu }
+                    Button(
+                        enabled = !dejaAjoute,
+                        onClick = {
+                            val prochainNum = (kartsConfigures.maxOfOrNull { it.first } ?: 0) + 1
+                            kartsConfigures.add(prochainNum to idVu)
+                            dernierArucoVu = null
+                        }
+                    ) {
+                        Text(if (dejaAjoute) "ArUco #$idVu déjà pris" else "+ Ajouter Kart #${kartsConfigures.size + 1} (ArUco #$idVu)")
+                    }
+                }
+            }
+
+            kartsConfigures.forEach { (num, aruco) ->
+                Text("🏎️ Kart #$num → ArUco #$aruco", style = MaterialTheme.typography.bodySmall)
+            }
         }
         Button(
             onClick = {
                 if (nom.isBlank()) { erreurLocale = "Entrez un pseudo"; return@Button }
                 erreurLocale = null
-                vm.creerCourse(nom.trim(), circuit = circuitSelectionne)
+                scanKartEnCours = false
+                vm.creerCourse(
+                    nomJoueur = nom.trim(),
+                    circuit = circuitSelectionne,
+                    tailleArucoCm = tailleArucoTexte.toDoubleOrNull() ?: 15.0,
+                    kartsConfigures = kartsConfigures.toList()
+                )
             },
             modifier = Modifier.fillMaxWidth(),
             enabled = !state.chargement
@@ -149,6 +202,7 @@ private fun AccueilCourseScreen(vm: CourseViewModel, onRetour: () -> Unit) {
 private fun LobbyScreen(vm: CourseViewModel, onRetour: () -> Unit) {
     val state by vm.uiState.collectAsState()
     val course = state.course ?: return
+    val moi = state.joueurLocal ?: return
     val estHote = state.joueurLocal?.nom == course.hote
 
     Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -165,6 +219,23 @@ private fun LobbyScreen(vm: CourseViewModel, onRetour: () -> Unit) {
             }
         }
         Spacer(Modifier.height(16.dp))
+        if (state.kartsDeLaCourse.isNotEmpty()) {
+            Spacer(Modifier.height(12.dp))
+            Text("Choisis ton numéro de kart :", style = MaterialTheme.typography.titleSmall)
+            Spacer(Modifier.height(6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                state.kartsDeLaCourse.forEach { kart ->
+                    val prisParAutre = course.joueurs.any { it.numeroKart == kart.numeroKart && it.id != moi.id }
+                    val selectionne = moi.numeroKart == kart.numeroKart
+                    FilterChip(
+                        selected = selectionne,
+                        enabled = !prisParAutre,
+                        onClick = { vm.choisirKart(kart.numeroKart) },
+                        label = { Text("Kart #${kart.numeroKart}") }
+                    )
+                }
+            }
+        }
         Text("Joueurs connectés (${course.joueurs.size}/${course.maxJoueurs})", style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(8.dp))
         LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
@@ -214,10 +285,51 @@ private fun CourseEnCoursScreen(vm: CourseViewModel, onRetour: () -> Unit) {
     val bluetoothManager = context.getSystemService(android.content.Context.BLUETOOTH_SERVICE) as android.bluetooth.BluetoothManager
     val scanner = bluetoothManager.adapter?.bluetoothLeScanner
 
-    // Démarre le scan dès que la course commence, et le coupe dès qu'on quitte l'écran
-    DisposableEffect(Unit) {
-        vm.demarrerScanCourse(scanner)
-        onDispose { vm.arreterScanCourse(scanner) }
+    val permissionsRequises = remember {
+        buildList {
+            add(android.Manifest.permission.CAMERA)
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                add(android.Manifest.permission.BLUETOOTH_SCAN)
+                add(android.Manifest.permission.BLUETOOTH_CONNECT)
+            } else {
+                add(android.Manifest.permission.ACCESS_FINE_LOCATION)
+            }
+        }.toTypedArray()
+    }
+
+    var permissionsOk by remember {
+        mutableStateOf(
+            permissionsRequises.all {
+                androidx.core.content.ContextCompat.checkSelfPermission(
+                    context, it
+                ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            }
+        )
+    }
+
+    val multiPermLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()
+    ) { results ->
+        permissionsOk = results.values.all { it }
+    }
+
+    LaunchedEffect(Unit) {
+        if (!permissionsOk) {
+            multiPermLauncher.launch(permissionsRequises)
+        }
+    }
+
+    DisposableEffect(permissionsOk) {
+        if (permissionsOk) {
+            vm.demarrerScanCourse(scanner)
+        }
+        onDispose {
+            vm.arreterScanCourse(scanner)
+        }
+    }
+
+    CameraArucoScanner(actif = permissionsOk && !moi.aFini) { detections ->
+        vm.onArucoDetectes(detections)
     }
 
     // Calcule le nom de la prochaine balise à franchir pour l'afficher au joueur
@@ -238,6 +350,19 @@ private fun CourseEnCoursScreen(vm: CourseViewModel, onRetour: () -> Unit) {
             }
         }
         Spacer(Modifier.height(12.dp))
+        state.adversaireDevant?.let { ecart ->
+            Spacer(Modifier.height(8.dp))
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)
+            ) {
+                Text(
+                    text = "🏎️ ${ecart.nomJoueur} (Kart #${ecart.numeroKart}) devant à ${"%.2f".format(ecart.distanceMetres)} m",
+                    modifier = Modifier.padding(12.dp),
+                    style = MaterialTheme.typography.titleMedium
+                )
+            }
+        }
 
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
             Button({ vm.enregistrerPassagePorte() }, Modifier.weight(1f), enabled = !moi.aFini) {
@@ -319,5 +444,63 @@ private fun ResultatsScreen(vm: CourseViewModel, onRetour: () -> Unit) {
         Button({ vm.quitterCourse() }, Modifier.fillMaxWidth()) { Text("Nouvelle course") }
         Spacer(Modifier.height(8.dp))
         TextButton(onClick = { vm.quitterCourse(); onRetour() }) { Text("← Retour à l'accueil") }
+    }
+}
+
+@Composable
+private fun CameraArucoScanner(
+    actif: Boolean,
+    onDetections: (List<com.example.kble.vision.DetectionAruco>) -> Unit
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    var hasCameraPerm by remember {
+        mutableStateOf(
+            androidx.core.content.ContextCompat.checkSelfPermission(
+                context, android.Manifest.permission.CAMERA
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        )
+    }
+    val permLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { granted -> hasCameraPerm = granted }
+
+    LaunchedEffect(actif) {
+        if (actif && !hasCameraPerm) {
+            permLauncher.launch(android.Manifest.permission.CAMERA)
+        }
+    }
+
+    DisposableEffect(actif, hasCameraPerm) {
+        if (!actif || !hasCameraPerm) return@DisposableEffect onDispose {}
+
+        val cameraProviderFuture = androidx.camera.lifecycle.ProcessCameraProvider.getInstance(context)
+        val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
+        var cameraProvider: androidx.camera.lifecycle.ProcessCameraProvider? = null
+
+        cameraProviderFuture.addListener({
+            cameraProvider = cameraProviderFuture.get()
+            val analysis = androidx.camera.core.ImageAnalysis.Builder()
+                .setBackpressureStrategy(androidx.camera.core.ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                .build()
+                .also {
+                    it.setAnalyzer(executor, com.example.kble.vision.ArucoAnalyzer(onDetections))
+                }
+            try {
+                cameraProvider?.unbindAll()
+                cameraProvider?.bindToLifecycle(
+                    lifecycleOwner,
+                    androidx.camera.core.CameraSelector.DEFAULT_BACK_CAMERA,
+                    analysis
+                )
+            } catch (e: Exception) {
+                android.util.Log.e("KBLE_VISION", "Erreur démarrage caméra", e)
+            }
+        }, androidx.core.content.ContextCompat.getMainExecutor(context))
+
+        onDispose {
+            cameraProvider?.unbindAll()
+            executor.shutdown()
+        }
     }
 }

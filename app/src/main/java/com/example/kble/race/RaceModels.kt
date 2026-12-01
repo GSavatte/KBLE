@@ -14,7 +14,9 @@ data class Joueur(
     @SerialName("derniere_porte") val dernierePorte: Int = 0,
     @SerialName("tour_actuel") val tourActuel: Int = 0,
     @SerialName("temps_ms") val tempsMs: Long = 0L,
-    @SerialName("a_fini") val aFini: Boolean = false
+    @SerialName("a_fini") val aFini: Boolean = false,
+    @SerialName("numero_kart") val numeroKart: Int? = null,
+    @SerialName("rang_secteur") val rangSecteur: Int = 0,
 )
 
 /** États possibles d'une course */
@@ -33,5 +35,6 @@ data class Course(
     @SerialName("nombre_tours") val nombreToursTotal: Int = 3,
     @SerialName("portes_par_tour") val portesParTour: Int = 4,
     @SerialName("max_joueurs") val maxJoueurs: Int = 8,
-    @SerialName("timestamp_depart") val timestampDepart: Long = 0L
+    @SerialName("timestamp_depart") val timestampDepart: Long = 0L,
+    @SerialName("taille_aruco_cm") val tailleArucoCm: Double = 15.0,
 )
