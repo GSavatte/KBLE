@@ -473,7 +473,7 @@ class CourseViewModel : ViewModel() {
             }
         }
 
-        _uiState.update { CourseUiState() }
+        _uiState.update { CourseUiState(circuitsDisponibles = it.circuitsDisponibles) }
     }
 
     private fun chargerBalisesDuCircuit(circuitId: String?) {
@@ -723,6 +723,9 @@ class CourseViewModel : ViewModel() {
         Log.d("KBLE_RACE", "Scanner BLE de course arrêté")
     }
 }
+
+/** Mode d'accès à l'écran de course */
+enum class ModeCourse { HOST, JOIN }
 
 /** Écrans du flux de course */
 enum class EcranCourse { ACCUEIL, LOBBY, COURSE, RESULTATS }

@@ -11,6 +11,7 @@ import com.example.kble.auth.AuthScreen
 import com.example.kble.auth.AuthViewModel
 import com.example.kble.diagnostic.DiagnosticScreen
 import com.example.kble.home.HomeScreen
+import com.example.kble.race.ModeCourse
 import com.example.kble.race.RaceScreen
 
 @Composable
@@ -34,8 +35,11 @@ fun AppNavigation() {
             HomeScreen(
                 authState = authState,
                 onDeconnexion = { authViewModel.deconnecter() },
+                onOrganiserCourse = {
+                    navController.navigate("race_host")
+                },
                 onRejoindreCourse = {
-                    navController.navigate("race")
+                    navController.navigate("race_join")
                 },
                 onDiagnostic = {
                     navController.navigate("diagnostic")
@@ -43,10 +47,24 @@ fun AppNavigation() {
             )
         }
 
-        // Route 2 : Écran de course
-        composable("race") {
+        // Route 2A : Organiser une course (HOST)
+        composable("race_host") {
             RaceScreen(
+                mode = ModeCourse.HOST,
                 authState = authState,
+                defaultPseudo = authState.profil?.pseudo ?: "",
+                onRetour = {
+                    navController.popBackStack()
+                }
+            )
+        }
+
+        // Route 2B : Rejoindre une course (JOIN)
+        composable("race_join") {
+            RaceScreen(
+                mode = ModeCourse.JOIN,
+                authState = authState,
+                defaultPseudo = authState.profil?.pseudo ?: "",
                 onRetour = {
                     navController.popBackStack()
                 }
