@@ -72,24 +72,21 @@ class CourseViewModel : ViewModel() {
     // ========== Actions Lobby ==========
 
     fun creerCourse(
-        nomJoueur: String,
         circuit: CircuitDb? = null,
         nbTours: Int = 3,
         tailleArucoCm: Double = 15.0,
-        kartsConfigures: List<Pair<Int, Int>> = emptyList(), // (numeroKart, arucoId)
+        kartsConfigures: List<Pair<Int, Int>> = emptyList(),
         onComplete: (Boolean, String?) -> Unit = { _, _ -> }
     ) {
-        val hote = Joueur(nom = nomJoueur)
         val course = Course(
             circuitId = circuit?.id,
             nomCircuit = circuit?.nomCircuit ?: "Circuit UQAC",
-            hote = nomJoueur,
-            joueurs = listOf(hote),
+            hote = "ADMIN",
+            joueurs = emptyList(),
             nombreToursTotal = nbTours,
             portesParTour = circuit?.nombrePortes?.takeIf { it > 0 } ?: 4,
             tailleArucoCm = tailleArucoCm
         )
-        val hoteAvecCourse = hote.copy(courseId = course.id)
         val kartsDb = kartsConfigures.map { (num, aruco) ->
             KartDb(courseId = course.id, numeroKart = num, arucoId = aruco)
         }
@@ -97,8 +94,9 @@ class CourseViewModel : ViewModel() {
         if (!KbleSupabase.isConfigured) {
             _uiState.update {
                 it.copy(
-                    course = course.copy(joueurs = listOf(hoteAvecCourse)),
-                    joueurLocal = hoteAvecCourse,
+                    course = course,
+                    joueurLocal = null,
+                    estAdmin = true,
                     kartsDeLaCourse = kartsDb,
                     ecran = EcranCourse.LOBBY,
                     messageInfo = "Lobby local (Supabase hors-ligne)"
@@ -115,18 +113,18 @@ class CourseViewModel : ViewModel() {
                 if (kartsDb.isNotEmpty()) {
                     KbleSupabase.client.from("karts").insert(kartsDb)
                 }
-                KbleSupabase.client.from("joueurs").insert(hoteAvecCourse)
 
                 _uiState.update {
                     it.copy(
-                        course = course.copy(joueurs = listOf(hoteAvecCourse)),
-                        joueurLocal = hoteAvecCourse,
+                        course = course,
+                        joueurLocal = null,
+                        estAdmin = true,
                         kartsDeLaCourse = kartsDb,
                         ecran = EcranCourse.LOBBY,
                         chargement = false
                     )
                 }
-                observerCourseRealtime(course.id, hoteAvecCourse.id)
+                observerCourseRealtime(course.id, joueurId = null)
                 chargerBalisesDuCircuit(course.circuitId)
                 chargerKartsDeLaCourse(course.id)
                 onComplete(true, null)
@@ -215,7 +213,7 @@ class CourseViewModel : ViewModel() {
     }
 
     /** Écoute réactive Realtime des changements dans Supabase (lobby, départ, positions) */
-    private fun observerCourseRealtime(codeCourse: String, joueurId: String) {
+    private fun observerCourseRealtime(codeCourse: String, joueurId: String?) {
         realtimeJobs.forEach { it.cancel() }
         realtimeJobs.clear()
 
@@ -241,7 +239,7 @@ class CourseViewModel : ViewModel() {
                             }
                             s.copy(course = c, ecran = nouvelEcran)
                         }
-                        if (etatPrecedent == EtatCourse.LOBBY && courseMaj.etat == EtatCourse.EN_COURS) {
+                        if (etatPrecedent == EtatCourse.LOBBY && courseMaj.etat == EtatCourse.EN_COURS && joueurId != null) {
                             demarrerChrono()
                         }
                     }
@@ -261,7 +259,7 @@ class CourseViewModel : ViewModel() {
                     .catch { e -> Log.e("KBLE_REALTIME", "Erreur flux joueurs", e) }
                     .collect { listeJoueurs ->
                         val joueursClasses = classerJoueurs(listeJoueurs)
-                        val moi = joueursClasses.firstOrNull { it.id == joueurId }
+                        val moi = if (joueurId != null) joueursClasses.firstOrNull { it.id == joueurId } else null
                         val tousOntFini = joueursClasses.isNotEmpty() && joueursClasses.all { it.aFini }
 
                         _uiState.update { s ->
@@ -284,8 +282,7 @@ class CourseViewModel : ViewModel() {
 
     fun lancerCourse() {
         val c = _uiState.value.course ?: return
-        val local = _uiState.value.joueurLocal ?: return
-        if (c.etat != EtatCourse.LOBBY || local.nom != c.hote) return
+        if (c.etat != EtatCourse.LOBBY || !_uiState.value.estAdmin) return
 
         val depart = System.currentTimeMillis()
 
@@ -298,7 +295,6 @@ class CourseViewModel : ViewModel() {
                     ecran = EcranCourse.COURSE
                 )
             }
-            demarrerChrono()
             return
         }
 
@@ -323,7 +319,6 @@ class CourseViewModel : ViewModel() {
                         filter { eq("id", j.id) }
                     }
                 }
-                demarrerChrono()
             } catch (e: Exception) {
                 Log.e("KBLE_RACE", "Erreur lancement course Supabase", e)
             }
@@ -458,19 +453,22 @@ class CourseViewModel : ViewModel() {
         realtimeJobs.forEach { it.cancel() }
         realtimeJobs.clear()
 
-        if (KbleSupabase.isConfigured && local != null) {
+        if (KbleSupabase.isConfigured) {
             viewModelScope.launch {
                 try {
-                    KbleSupabase.client.from("joueurs").delete {
-                        filter { eq("id", local.id) }
-                    }
-                    if (c != null && c.hote == local.nom && c.etat == EtatCourse.LOBBY) {
-                        KbleSupabase.client.from("courses").delete {
-                            filter { eq("id", c.id) }
+                    if (s.estAdmin) {
+                        if (c != null && c.etat == EtatCourse.LOBBY) {
+                            KbleSupabase.client.from("courses").delete {
+                                filter { eq("id", c.id) }
+                            }
+                        }
+                    } else if (local != null) {
+                        KbleSupabase.client.from("joueurs").delete {
+                            filter { eq("id", local.id) }
                         }
                     }
                 } catch (e: Exception) {
-                    Log.e("KBLE_RACE", "Erreur suppression joueur Supabase", e)
+                    Log.e("KBLE_RACE", "Erreur quitter course Supabase", e)
                 }
             }
         }
@@ -739,6 +737,7 @@ data class EcartAdversaire(
 data class CourseUiState(
     val course: Course? = null,
     val joueurLocal: Joueur? = null,
+    val estAdmin: Boolean = false,
     val ecran: EcranCourse = EcranCourse.ACCUEIL,
     val circuitsDisponibles: List<CircuitDb> = emptyList(),
     val balisesDuCircuit: List<BaliseBleTrack> = emptyList(),

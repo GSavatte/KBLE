@@ -148,7 +148,6 @@ private fun AccueilCourseScreen(vm: CourseViewModel, onRetour: () -> Unit) {
                 erreurLocale = null
                 scanKartEnCours = false
                 vm.creerCourse(
-                    nomJoueur = nom.trim(),
                     circuit = circuitSelectionne,
                     tailleArucoCm = tailleArucoTexte.toDoubleOrNull() ?: 15.0,
                     kartsConfigures = kartsConfigures.toList()
@@ -202,7 +201,7 @@ private fun AccueilCourseScreen(vm: CourseViewModel, onRetour: () -> Unit) {
 private fun LobbyScreen(vm: CourseViewModel, onRetour: () -> Unit) {
     val state by vm.uiState.collectAsState()
     val course = state.course ?: return
-    val moi = state.joueurLocal ?: return
+    val moi = state.joueurLocal
     val estHote = state.joueurLocal?.nom == course.hote
 
     Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -219,7 +218,7 @@ private fun LobbyScreen(vm: CourseViewModel, onRetour: () -> Unit) {
             }
         }
         Spacer(Modifier.height(16.dp))
-        if (state.kartsDeLaCourse.isNotEmpty()) {
+        if (!state.estAdmin && moi != null && state.kartsDeLaCourse.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
             Text("Choisis ton numéro de kart :", style = MaterialTheme.typography.titleSmall)
             Spacer(Modifier.height(6.dp))
@@ -253,7 +252,7 @@ private fun LobbyScreen(vm: CourseViewModel, onRetour: () -> Unit) {
             }
         }
         Spacer(Modifier.height(16.dp))
-        if (estHote) {
+        if (state.estAdmin) {
             Button({ vm.lancerCourse() }, Modifier.fillMaxWidth(), enabled = course.joueurs.isNotEmpty()) {
                 Text("Lancer la course pour tous !")
             }
@@ -276,6 +275,10 @@ private fun LobbyScreen(vm: CourseViewModel, onRetour: () -> Unit) {
 @Composable
 private fun CourseEnCoursScreen(vm: CourseViewModel, onRetour: () -> Unit) {
     val state by vm.uiState.collectAsState()
+    if (state.estAdmin) {
+        EcranAdminCourse(state = state, vm = vm)
+        return
+    }
     val course = state.course ?: return
     val moi = state.joueurLocal ?: return
     val totalPortes = course.nombreToursTotal * course.portesParTour
@@ -400,6 +403,81 @@ private fun CourseEnCoursScreen(vm: CourseViewModel, onRetour: () -> Unit) {
         }
         Spacer(Modifier.height(8.dp))
         TextButton({ vm.quitterCourse(); onRetour() }) { Text("Abandonner la course") }
+    }
+}
+
+@Composable
+private fun EcranAdminCourse(state: CourseUiState, vm: CourseViewModel) {
+    val course = state.course ?: return
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp)
+    ) {
+        Text(
+            text = "🏁 Direction de course — ${course.nomCircuit}",
+            style = MaterialTheme.typography.titleLarge
+        )
+        Text(
+            text = "Code : ${course.id} • ${course.nombreToursTotal} tours",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Spacer(Modifier.height(16.dp))
+
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(180.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("🗺️ Carte du circuit (à venir)")
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        Text("Classement en direct", style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(8.dp))
+
+        course.joueurs.forEach { joueur ->
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "#${joueur.position}  ${joueur.nom}" +
+                                (joueur.numeroKart?.let { " (Kart #$it)" } ?: ""),
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Text(
+                        text = if (joueur.aFini) "🏁 Fini"
+                        else "Tour ${joueur.tourActuel}/${course.nombreToursTotal} • P${joueur.dernierePorte}",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.weight(1f))
+
+        OutlinedButton(
+            onClick = { vm.quitterCourse() },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Quitter la vue admin")
+        }
     }
 }
 
