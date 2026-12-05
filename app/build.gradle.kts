@@ -96,6 +96,8 @@ dependencies {
     implementation("androidx.camera:camera-core:$cameraxVersion")
     implementation("androidx.camera:camera-camera2:$cameraxVersion")
     implementation("androidx.camera:camera-lifecycle:$cameraxVersion")
+    implementation("androidx.camera:camera-view:$cameraxVersion")
+    implementation("com.google.zxing:core:3.5.3")
     implementation("io.github.jan-tennert.supabase:auth-kt")
 
     implementation("io.github.jan-tennert.supabase:storage-kt")

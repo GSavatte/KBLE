@@ -10,6 +10,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -262,6 +263,18 @@ private fun RejoindreCourseScreen(authState: com.example.kble.auth.AuthUiState,v
     var nom by remember { mutableStateOf(defaultPseudo) }
     var code by remember { mutableStateOf("") }
     var erreurLocale by remember { mutableStateOf<String?>(null) }
+    var afficherScannerQr by remember { mutableStateOf(false) }
+
+    if (afficherScannerQr) {
+        QrCodeScannerDialog(
+            onCodeDetecte = { codeScanne ->
+                code = codeScanne
+                afficherScannerQr = false
+                erreurLocale = null
+            },
+            onFermer = { afficherScannerQr = false }
+        )
+    }
 
     KbleBackground {
         Column(
@@ -296,7 +309,15 @@ private fun RejoindreCourseScreen(authState: com.example.kble.auth.AuthUiState,v
                 placeholder = "Ex : AB3X9K"
             )
 
-            Spacer(Modifier.height(26.dp))
+            Spacer(Modifier.height(12.dp))
+            KbleOutlineButton(
+                text = "Scanner un QR Code",
+                onClick = { afficherScannerQr = true },
+                borderBrush = SolidColor(KbleTealBorder),
+                fillBrush = SolidColor(KbleTealFill)
+            )
+
+            Spacer(Modifier.height(22.dp))
             KblePixelButton(
                 text = if (state.chargement) "Connexion..." else "Rejoindre la course",
                 mainColor = KbleMagenta,
@@ -333,6 +354,44 @@ private fun LobbyScreen(vm: CourseViewModel, onRetour: () -> Unit) {
     val state by vm.uiState.collectAsState()
     val course = state.course ?: return
     val moi = state.joueurLocal
+    var afficherQrDialog by remember { mutableStateOf(false) }
+
+    if (afficherQrDialog) {
+        val qrBitmap = remember(course.id) { genererQrBitmap(course.id) }
+        AlertDialog(
+            onDismissRequest = { afficherQrDialog = false },
+            containerColor = KbleSurface,
+            title = { Text("Rejoindre le lobby", color = Color.White) },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text("Code du lobby", style = MaterialTheme.typography.labelMedium, color = KbleMintLight)
+                    Text(course.id, style = MaterialTheme.typography.headlineLarge, color = Color.White, letterSpacing = 4.sp)
+                    Spacer(Modifier.height(14.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(220.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color.White)
+                            .padding(10.dp)
+                    ) {
+                        Image(
+                            bitmap = qrBitmap,
+                            contentDescription = "QR Code du lobby ${course.id}",
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { afficherQrDialog = false }) {
+                    Text("Fermer", color = KbleMint)
+                }
+            }
+        )
+    }
 
     KbleBackground {
         Column(
@@ -358,6 +417,12 @@ private fun LobbyScreen(vm: CourseViewModel, onRetour: () -> Unit) {
                     if (vm.isOnline) {
                         Spacer(Modifier.height(4.dp))
                         Text("Synchronisation temps réel active", style = MaterialTheme.typography.labelSmall, color = KbleMint)
+                    }
+                    if (state.estAdmin) {
+                        Spacer(Modifier.height(10.dp))
+                        OutlinedButton(onClick = { afficherQrDialog = true }) {
+                            Text("Afficher le QR Code", color = KbleMintLight)
+                        }
                     }
                 }
             }
