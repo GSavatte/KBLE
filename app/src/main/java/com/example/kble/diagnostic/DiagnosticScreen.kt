@@ -26,6 +26,9 @@ import com.example.kble.ui.components.KbleBackground
 import com.example.kble.ui.components.KblePixelButton
 import com.example.kble.ui.components.KbleTextField
 import com.example.kble.ui.theme.*
+import androidx.compose.ui.Alignment
+import com.example.kble.ui.components.KbleHelpButton
+import com.example.kble.ui.components.KbleTutorials
 
 @Composable
 fun DiagnosticScreen(
@@ -188,5 +191,9 @@ fun DiagnosticScreen(
                 }
             }
         }
+        KbleHelpButton(
+            slides = KbleTutorials.creationCircuit,
+            modifier = Modifier.align(Alignment.BottomEnd)
+        )
     }
 }

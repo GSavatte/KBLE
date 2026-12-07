@@ -39,6 +39,8 @@ import com.example.kble.ui.theme.*
 import com.example.kble.vision.ArucoAnalyzer
 import com.example.kble.vision.DetectionAruco
 import java.util.concurrent.Executors
+import com.example.kble.ui.components.KbleHelpButton
+import com.example.kble.ui.components.KbleTutorials
 
 @Composable
 fun RaceScreen(
@@ -251,6 +253,10 @@ private fun OrganiserCourseScreen(
             Spacer(Modifier.height(16.dp))
             TextButton(onClick = onRetour) { Text("← Retour à l'accueil", color = KbleTextMuted) }
         }
+        KbleHelpButton(
+            slides = KbleTutorials.hostKarts,
+            modifier = Modifier.align(Alignment.BottomEnd)
+        )
     }
 }
 
@@ -323,6 +329,10 @@ private fun RejoindreCourseScreen(authState: com.example.kble.auth.AuthUiState,v
             Spacer(Modifier.height(20.dp))
             TextButton(onClick = onRetour) { Text("← Retour à l'accueil", color = KbleTextMuted) }
         }
+        KbleHelpButton(
+            slides = KbleTutorials.rejoindreKart,
+            modifier = Modifier.align(Alignment.BottomEnd)
+        )
     }
 }
 
@@ -427,6 +437,10 @@ private fun LobbyScreen(vm: CourseViewModel, onRetour: () -> Unit) {
             Spacer(Modifier.height(8.dp))
             TextButton({ vm.quitterCourse(); onRetour() }) { Text("Quitter le lobby", color = KbleTextMuted) }
         }
+        KbleHelpButton(
+            slides = KbleTutorials.rejoindreKart,
+            modifier = Modifier.align(Alignment.BottomEnd)
+        )
     }
 }
 
@@ -637,6 +651,10 @@ private fun EcranAdminCourse(state: CourseUiState, vm: CourseViewModel, onRetour
                 fillBrush = SolidColor(Color(0xFF2E1428))
             )
         }
+        KbleHelpButton(
+            slides = KbleTutorials.hostKarts,
+            modifier = Modifier.align(Alignment.BottomEnd)
+        )
     }
 }
 
