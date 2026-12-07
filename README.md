@@ -1,5 +1,9 @@
 # KBLE
 
+<p align="center">
+  <img src="app/src/main/res/drawable/kble_logo_1024.png" alt="Logo KBLE" width="220">
+</p>
+
 Application Android de télémétrie indoor pour le karting. KBLE permet de créer des circuits, d’organiser des courses, de suivre les passages aux portes et de comparer les karts grâce à trois sources de données: balises Bluetooth Low Energy, marqueurs ArUco et capteurs du smartphone.
 
 ## Fonctionnalités
